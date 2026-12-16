@@ -1,0 +1,20 @@
+.SUBCKT PP_OUTPUT_XFRMR_SSS002 P1 CT P2 S8 COM S4
+* Dumble SSS #002 / ClassicTone 40-18102 (Twin Reverb) Output Transformer
+* 2000 OHM CT PRIMARY (4x 6L6GC) -> 8 OHM (S8) & 4 OHM NFB TAP (S4), COM
+* Primary total inductance = 40H (10H per half-winding -> (10+10+2*10)=40H)
+* Ratio check: Np/Ns(8ohm) = sqrt(2000/8) = 15.8114 -> Ls8 = 40 / 250 = 0.16H
+*              Np/Ns(4ohm) = sqrt(2000/4) = 22.3607 -> Ls4 = 40 / 500 = 0.08H
+LP1 P1 21 10
+RP1 21 CT 35
+RP2 CT 23 35
+LP2 23 P2 10
+LS8 S8 COM 0.16
+LS4 S4 COM 0.08
+CP1 P1 P2 2nF
+K12 LP1 LP2 0.99995
+K13 LP1 LS8 0.99995
+K14 LP1 LS4 0.99995
+K23 LP2 LS8 0.99995
+K24 LP2 LS4 0.99995
+K34 LS8 LS4 0.99995
+.ENDS
