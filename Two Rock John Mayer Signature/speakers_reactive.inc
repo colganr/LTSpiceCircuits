@@ -81,3 +81,17 @@ R_ES  n_mot n_end 20.0
 R_SW_REACT n_end NEG {IF(REACTIVE>0.5, 0.001, 1e9)}
 R_BENCH POS NEG {IF(REACTIVE>0.5, 1e9, 4.0)}
 .ENDS SPK_2X12_JBL_E120_4OHM
+
+* 3B. 2x12 JBL D131 / E120 (8-Ohm Configuration, fs = 68.0 Hz, Faraday Shorting Ring)
+.SUBCKT SPK_2X12_JBL_E120_8OHM POS NEG REACTIVE=1
+R_RE POS n_vc1 5.7
+L_E1 n_vc1 n_vc2 0.28m
+R_E1 n_vc1 n_vc2 6.4
+L_E2 n_vc2 n_mot 0.12m
+R_E2 n_vc2 n_mot 17.0
+L_CES n_mot n_end 7.2m
+C_MES n_mot n_end 760u
+R_ES  n_mot n_end 40.0
+R_SW_REACT n_end NEG {IF(REACTIVE>0.5, 0.001, 1e9)}
+R_BENCH POS NEG {IF(REACTIVE>0.5, 1e9, 8.0)}
+.ENDS SPK_2X12_JBL_E120_8OHM

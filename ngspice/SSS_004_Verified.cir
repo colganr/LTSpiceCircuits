@@ -19,7 +19,8 @@
 .include "lib/speakers_reactive.inc"
 
 * Reactive Speaker Toggle (0 = Flat 4R/8R Bench Resistor, 1 = Real 2x12 JBL D131/E120 w/ Faraday Shorting Ring!)
-.param SPK_REACTIVE=0
+.param SPK_REACTIVE=1
+.param AC_SMOOTH_TANK=0
 
 * -------------------- FRONT-PANEL & BENCH PARAMETERS --------------------
 * 0 = NOR Input (1M + 22k -> V1A), 1 = FET Input Boost ON
@@ -266,9 +267,8 @@ C_V3_LNFB v3_drv_p v3_fb_m 0.047u
 R_V3_LNFB v3_fb_m v3_drv_g 4.7Meg
 
 X_REV_TX b3 v3_drv_p 0 rev_tank_in XFMR_REV_125A20B L1=28.5 L2=0.01 R1=700 R2=1.0 K=0.999
-R_TANK_ZIN rev_tank_in 0 8.0
-B_SPRING tank_emf 0 V = V(rev_tank_in) / 3.0
-R_TANK_ZOUT tank_emf rev_tank_out 3k
+* Physical Mojotone / Accutronics M9AB2C1B 3-Spring Medium-Decay Pan (T60 = 2.16 s, 10R:2575R @ 1 kHz)
+X_TANK_9AB2C1B rev_tank_in 0 rev_tank_out TANK_9AB2C1B AC_SMOOTH={AC_SMOOTH_TANK}
 R_REC_GL rev_tank_out 0 220k
 
 R_V2B_P b6 v2b_rec_p 100k
@@ -357,8 +357,9 @@ R_K10 v10_k 0 1.0
 * 2k CT : 4/8/16-Ohm Multi-Tap OT (Global NFB 4.7k from 16-Ohm tap; Real #004 4-Ohm 2x12 JBL D131/E120 Load)
 X_OT ot_p1 b1 ot_p2 ot_16ohm ot_8ohm ot_4ohm 0 XFMR_OT_2K_4_8_16
 X_SPK_JBL4 ot_4ohm spk4_ret SPK_2X12_JBL_E120_4OHM REACTIVE={SPK_REACTIVE}
-R_EN_JBL4 spk4_ret 0 {USE_4OHM_CAB > 0.5 ? 0.001 : 1e9}
-R_LOAD_8 ot_8ohm 0 {USE_4OHM_CAB > 0.5 ? 1e9 : 8.0}
+R_EN_JBL4 spk4_ret 0 {IF(USE_4OHM_CAB>0.5, 0.001, 1e9)}
+X_SPK_JBL8 ot_8ohm spk8_ret SPK_2X12_JBL_E120_8OHM REACTIVE={SPK_REACTIVE}
+R_EN_JBL8 spk8_ret 0 {IF(USE_4OHM_CAB>0.5, 1e9, 0.001)}
 R_GLOBAL_NFB ot_16ohm pi_nfb_390r 4.7k
 
 .control

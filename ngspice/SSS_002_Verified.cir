@@ -11,8 +11,8 @@
 .include "lib/speakers_reactive.inc"
 
 * Reactive Speaker & Physical Spring Tank Toggles (0 = Bench Flat Resistor / Simple Tank, 1 = Real 2x12 EVM12L & 4AB3C1B)
-.param SPK_REACTIVE=0
-.param USE_PHYSICAL_TANK=0
+.param SPK_REACTIVE=1
+.param AC_SMOOTH_TANK=0
 
 * -------------------- FRONT-PANEL & BENCH PARAMETERS --------------------
 * Preamp Volume (0.05..1.0)
@@ -134,13 +134,12 @@ X_SW_BRT ts_treb_w brt_c brt_off spdt SET={BRIGHT}
 C_BRT brt_c vol_wiper 250p
 R_BRT_NC brt_off 0 1G
 
-R_DEEP1 ts_bass_top deep_top 270k
-R_DEEP2 vol_wiper deep_top 270k
+R_DEEP1 ts_bass_top deep_a 270k
+R_DEEP2 vol_wiper deep_b 270k
 C_DEEP deep_top deep_bot 0.01u
 R_DEEP_PAR deep_top deep_bot 1Meg
 R_DEEP_GND deep_bot 0 10k
-X_SW_DEEP deep_top deep_open deep_bot spdt SET={DEEP}
-R_DEEP_NC deep_open 0 1G
+X_SW_DEEP deep_top deep_bot deep_a deep_top deep_bot deep_b dpdt SET={1-DEEP}
 
 * -------------------- V1B & 7x7 LC-RC STEP FILTERS (Series .01uF Entrance) --------------------
 * Direct connection from Volume wiper to V1b grid (NO 68k stopper on real #002!)
@@ -221,14 +220,11 @@ R_V3_LNFB v3_lnfb_mid rev_send_wiper 2.2Meg
 
 * Reverb Driver Transformer (Inverting secondary -> R_TX_NFB 2.2k is true negative feedback!)
 X_REV_TX ht6 v3_drv_p 0 rev_tank_in XFMR_REV_125A20B L1={L1_REV} L2={L2_REV} R1={R1_REV} R2=1.0 K=0.999
-R_TANK_ZIN rev_tank_in 0 8.0
+* Physical Accutronics 4AB3C1B 2-Spring Long-Decay Pan (Inductive 1.0R+1.26mH Type 4A Input & 200R+357mH Type 4B Output)
+X_TANK_4AB3C1B rev_tank_in 0 rev_tank_out TANK_4AB3C1B AC_SMOOTH={AC_SMOOTH_TANK}
 
-* THE SSS #002 "REVERB SECRET": 2.2k from TX Secondary (Green) -> V4b 100R Cathode Tail!
+* THE SSS #002 "REVERB SECRET": 2.2k from TX Secondary (Green) -> V4b 100R Cathode Tail across inductive Type 4A coil!
 R_REV_SECRET rev_tank_in v4b_k_tail {R_TX_NFB}
-
-* Spring Tank Transfer (Accutronics 4AB3C1B / 9AB2C1B)
-B_SPRING tank_emf 0 V = V(rev_tank_in) / 3.0
-R_TANK_ZOUT tank_emf rev_tank_out 3k
 R_REC_GL rev_tank_out 0 100k
 
 * V4a Reverb Recovery
@@ -274,14 +270,14 @@ R_PI_TAIL pi_tail pi_nfb_270r 18k
 C_PI_AC_GND pi_g2 pi_nfb_270r 0.1u
 R_PI_NFB_SHUNT pi_nfb_270r 0 270
 
-* Accent Switch (1.0uF across 270R NFB resistor)
-X_SW_ACCENT pi_nfb_270r acc_nc acc_c spdt SET={ACCENT}
+* Accent Switch (1.0uF across 270R NFB resistor; SET=0 -> acc_nc open, SET=1 -> acc_c 1uF closed)
+X_SW_ACCENT pi_nfb_270r acc_c acc_nc spdt SET={ACCENT}
 C_ACCENT acc_c 0 1u
 R_ACC_NC acc_nc 0 1G
 
-R_PI_P1 pi_p1 pi_bal_a 82k
+R_PI_P1 pi_p1 pi_bal_a 100k
 R_PI_P2 pi_p2 pi_bal_b 100k
-X_POT_PI_BAL pi_bal_a pi_bal_b ht3 pot_lin Rtot=25k wiper=0.5
+X_POT_PI_BAL pi_bal_a pi_bal_b ht3 pot_lin Rtot=25k wiper=0.65
 C_PI_FIZZ pi_p1 pi_p2 68p
 X_PI_A pi_p1 pi_g1 pi_k 7025
 X_PI_B pi_p2 pi_g2 pi_k 7025
