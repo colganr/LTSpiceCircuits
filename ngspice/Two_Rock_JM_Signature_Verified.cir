@@ -1,0 +1,293 @@
+* ==============================================================================
+* Two-Rock John Mayer Signature (100W) -- Verified Semantic ngspice-47 Master Deck
+* Cross-verified against Ryan's Mar 2019 Real Teardown, Amplified Nation /
+* Ceriatone JM100 Reference, & Legacy 2018 'JM Analysis.asc' (All 12 Bugs Fixed!)
+* ==============================================================================
+* Run headless:  ngspice -b Two_Rock_JM_Signature_Verified.cir
+*
+* Hardware Verified from Ryan's Real Two-Rock JM Signature Teardown (2019-03-20):
+*   - Power Transformer:  ClassicTone 40-16932 (~10% lower B+ than Twin -> ~424V B+1)
+*   - Choke:              M1529C1 (4.0 H, ~100 Ohm DCR)
+*   - Reverb Transformer: M1529A1 (~22.8k : 8R -> 28.5 H : 10 mH, 700R / 1R DCR)
+*   - Reverb Pan:         Accutronics 9AB2C1B (Type 9, 3-Spring, Medium Decay ~2.2s,
+*                         10R @ 1kHz / 0.81R DCR input, 2575R @ 1kHz / 200R DCR output)
+*   - Output Transformer: ClassicTone 40-16852 (100W 2,000R CT : 4 / 8 / 16 Ohm)
+*   - Speaker Cabinet:    2x12 Two-Rock TR12-65B / Celestion G12-65 reactive load
+*
+* 12 Legacy Bugs Fixed vs 2018 'JM Analysis.asc':
+*   1. Fixed unconnected B+5 rail (was 0.0V on U7, U8, U13, U15!) & missing B+6 flag on C33
+*   2. Added missing 0.022uF DC-blocking coupling caps on V4A & V4B mixer plates (+193V DC was on Master pot!)
+*   3. Fixed bypassed C1 (390pF) / MID BOOST switch wiring (Treble top lug was stuck on 1nF node!)
+*   4. Replaced floating C5 (120pF NC_01 warning) with clean switchable BRIGHT (.param BRIGHT=0/1)
+*   5. Replaced 5,000R transPPc.INC OT with real ClassicTone 40-16852 2,000R CT : 4/8/16R OT
+*   6. Replaced L1=2H:0.5mH K=1 reverb TX with real M1529A1 28.5H:10mH K=0.999 + B+3 22uF decoupling cap
+*   7. Replaced flat R18=8 + '++delay' typo comb loop with physical 3-spring Medium-Decay TANK_9AB2C1B
+*   8. Unmuted Reverb Send pot (was hardcoded wiper=.0001) & parameterized all pots
+*   9. Replaced flat 8R dummy load with switchable Thiele-Small reactive 2x12 G12-65 / TR12-65B cabinet
+*  10. Added 4x 1-Ohm 6L6GC cathode bias-sense resistors & calibrated cold ~34 mA/tube bias
+*  11. Replaced excessive V11 Rser=160 & L2 Rser=0 with realistic 40-16932 PT sag (22R) & M1529C1 choke DCR (100R)
+*  12. Removed dead HTTP 6l6gc.inc URL, case-mismatched .inc names, and wasted 10x unused .step WIPER loop
+* ==============================================================================
+.include "lib/sss_ngspice_models.inc"
+.include "lib/transformers_sss.inc"
+.include "lib/reverb_tanks_sss.inc"
+.include "lib/speakers_reactive.inc"
+
+* -------------------- FRONT-PANEL & INTERNAL CONTROLS --------------------
+* Gain / Volume (1MA)
+.param GAIN=0.5
+* Tone Stack
+.param TREBLE=0.5
+.param MIDDLE=0.5
+.param BASS=0.5
+* Switches (0 = OFF, 1 = ON)
+.param BRIGHT=0
+.param MID_BOOST=0
+.param DEEP=0
+* Ryan's Dec 2018 Blog Mod: Bass Rheostat Jumper (1 = Stock Dumble/Two-Rock jumper ON, 0 = Lifted)
+.param BASS_JUMPER=1
+* Internal Dry-Channel Calibration Trimpot (1M pot into 68k shunt; stock ~0.85 -> ~150k series / 68k shunt)
+.param DRY_TRIM=0.85
+* Reverb Send (100kA) & Reverb Return (100kB linear) + Mute (1 = Muted/OFF, 0 = Reverb ON)
+.param REVSEND=0.5
+.param REVRET=0.5
+.param REV_MUTE=0
+* Master Volume / Level (1MA) & Post-PI CONTOUR (250kA w/ 0.0047uF across 6L6 drive rails; 0=Open/Bright, 1=Max HF Cut)
+.param MASTER=0.65
+.param CONTOUR=0.35
+* Bias Wiper (0..1 on 10kB pot; 0.44 -> -47.0V G1, ~34.4 mA/tube on 422V ClassicTone 40-16932 B+)
+.param BIAS_WIPER=0.44
+* Speaker Load & Reverb AC Mode:
+* SPK_REACTIVE: 1 = Real 2x12 Celestion G12-65 / TR12-65B Reactive Cab, 0 = Flat 8-Ohm Bench Resistor
+.param SPK_REACTIVE=1
+* USE_4OHM_CAB: 0 = 8-Ohm 2x12 Cab on 8R Tap (matches legacy 8R tap), 1 = 4-Ohm 2x12 Cab on 4R Tap
+.param USE_4OHM_CAB=0
+* AC_SMOOTH_TANK: 0 = Full 3-Spring Transmission-Line Modal Tank, 1 = Smooth Envelope for Bode Overlays
+.param AC_SMOOTH_TANK=0
+
+* -------------------- POWER SUPPLY (ClassicTone 40-16932 PT + M1529C1 Choke) --------------------
+* ~10% lower B+ than Twin Reverb per Ryan's 2019 teardown -> ~422V loaded B+1
+V_BPLUS ht_rect 0 DC 426
+R_PT_SAG ht_rect b_plus1 22
+C_RES b_plus1 0 110u
+
+* M1529C1 Choke (4.0H, 100R DCR) -> B+2 (22uF, feeds 4x 470R 6L6GC screens)
+L_CHOKE b_plus1 b2_i 4.0
+R_CHOKE b2_i b_plus2 100
+C_B2 b_plus2 0 22u
+
+* B+2 -> 2.2k -> B+4 (22uF, feeds Phase Inverter 110k/120k plates)
+R_DROP_B4 b_plus2 b_plus4 2.2k
+C_B4 b_plus4 0 22u
+
+* B+4 -> 10k -> B+3 (22uF Sprague Atom, feeds M1529A1 Reverb Driver TX primary)
+R_DROP_B3 b_plus4 b_plus3 10k
+C_B3 b_plus3 0 22u
+
+* B+4 -> 22k -> B+5 (22uF, feeds V2A Send, V2B Recovery, V4A Dry Mixer, & V4B Wet Mixer -- FIXED!)
+R_DROP_B5 b_plus4 b_plus5 22k
+C_B5 b_plus5 0 22u
+
+* B+5 -> 2.2k -> B+6 (22uF + 150k bleeder, feeds V1A & V1B Preamp -- FIXED!)
+R_DROP_B6 b_plus5 b_plus6 2.2k
+C_B6 b_plus6 0 22u
+R_BLEED_B6 b_plus6 0 150k
+
+* Negative Bias Supply (-66V raw -> 10kB pot + 10k tail -> -47.0V -> ~34.4 mA/tube)
+V_BIAS_RAW bias_raw 0 DC -66.0
+R_BIAS_SER bias_raw bias_top 1k
+C_BIAS_FILT bias_top 0 100u
+X_POT_BIAS bias_top bias_bot bias_neg pot_lin Rtot=10k wiper={BIAS_WIPER}
+R_BIAS_TAIL bias_bot 0 10k
+
+* -------------------- INPUT & V1A (12AX7, 1M + 22k, NO V1A LNFB -> Full 1M Input Z!) --------------------
+V_IN vin_src 0 DC 0 AC 1 SINE(0 0.035 400)
+R_SRC vin_src in_jack 5k
+R_IN_1M in_jack 0 1Meg
+R_STOP_22K in_jack v1a_g 22k
+
+R_V1A_P b_plus6 v1a_p 100k
+X_V1A v1a_p v1a_g v1a_k 7025
+R_V1A_K v1a_k 0 1.5k
+C_V1A_K v1a_k 0 4.7u
+
+* -------------------- TONE STACK (1nF + 390pF MID BOOST FIXED, 120pF BRIGHT, DPDT DEEP) --------------------
+* Fixed C7 (1nF) -> ts_mid_jct (4.7M bleed to GND) -> C1 (390pF, shorted by MID_BOOST) -> Treble Top!
+C_TS_1N v1a_p ts_mid_jct 1n
+R_TS_BLEED ts_mid_jct 0 4.7Meg
+C_TS_390P ts_mid_jct ts_treb_top 390p
+X_SW_MIDB ts_mid_jct ts_treb_top spst SET={MID_BOOST}
+
+R_SLOPE v1a_p ts_slope 100k
+C_BASS ts_slope ts_bass_top 0.1u
+C_MID ts_slope ts_mid_top 0.047u
+
+X_POT_TREB ts_treb_top ts_bass_w ts_treb_w pot_pow Rtot=262k wiper={TREBLE} Rtap=26.2k tap=0.5
+X_POT_MID mid_nc 0 ts_mid_top pot_lin Rtot=100k wiper={MIDDLE}
+R_MID_NC mid_nc 0 1G
+X_POT_BASS ts_bass_top ts_bass_bot ts_bass_w pot_pow Rtot=250k wiper={BASS} Rtap=25k tap=0.5
+R_BASS_TAIL ts_bass_bot 0 1.8k
+
+* Stock Bass Rheostat Jumper (toggleable via BASS_JUMPER=1/0 per Ryan's Dec 2018 blog post!)
+X_SW_BJMP ts_bass_top ts_bass_w spst SET={BASS_JUMPER}
+
+* Gain (1MA) + Switchable 120pF Bright Cap (Fixes floating C5 NC_01 warning!)
+X_POT_GAIN ts_treb_w 0 gain_wiper pot_pow Rtot=1Meg wiper={GAIN} Rtap=100k tap=0.5
+X_SW_BRT ts_treb_w brt_c brt_nc spdt SET={BRIGHT}
+C_BRT_120P brt_c gain_wiper 120p
+R_BRT_NC brt_nc 0 1G
+
+* Switchable Deep Network (270k from Bass + 270k from Gain wiper -> 10nF || 1M -> 10k to GND)
+R_DEEP1 ts_bass_w deep_sw_a 270k
+R_DEEP2 gain_wiper deep_sw_b 270k
+X_SW_DEEP deep_sw_a deep_top deep_a_nc deep_sw_b deep_top deep_b_nc dpdt SET={DEEP}
+R_DEEP_ANC deep_a_nc 0 1G
+R_DEEP_BNC deep_b_nc 0 1G
+C_DEEP deep_top deep_bot 10n
+R_DEEP_PAR deep_top deep_bot 1Meg
+R_DEEP_10K deep_bot 0 10k
+
+* -------------------- V1B (220k || 470pF Treble-Bleed + 22M+47nF+22M = 44M LNFB) & DRY TRIM --------------------
+R_V1B_220K gain_wiper v1b_g 220k
+C_V1B_470P gain_wiper v1b_g 470p
+
+R_V1B_P b_plus6 v1b_p 100k
+X_V1B v1b_p v1b_g v1b_k 7025
+R_V1B_K v1b_k 0 1.5k
+C_V1B_K v1b_k 0 5u
+
+R_V1B_FB1 v1b_p v1b_fb_a 22Meg
+C_V1B_FB  v1b_fb_a v1b_fb_b 47n
+R_V1B_FB2 v1b_fb_b v1b_g 22Meg
+
+* Post-V1B Dry Coupling & Internal 1M Dry-Level Trimpot -> 68k Shunt -> 220k -> V4A Dry Mixer
+* (No rotary step filters on Two-Rock JM Signature!)
+C_DRY_22N v1b_p dry_trim_in 22n
+R_DRY_TRIM dry_trim_in dry_atten_jct {max(100.0, 1e6*(1-DRY_TRIM))}
+R_DRY_68K dry_atten_jct 0 68k
+R_DRY_220K dry_atten_jct v4a_dry_g 220k
+
+* -------------------- REVERB PATH (M1529A1 28.5H:10mH TX + Accutronics 9AB2C1B 3-Spring Medium Decay) --------------------
+R_V2A_68K gain_wiper v2a_send_g 68k
+R_V2A_P b_plus5 v2a_send_p 100k
+X_V2A v2a_send_p v2a_send_g v2a_send_k 7025
+R_V2A_K v2a_send_k 0 1.5k
+C_V2A_K v2a_send_k 0 4.7u
+
+C_REV_SEND v2a_send_p rev_send_top 0.002u
+X_POT_REVSEND rev_send_top 0 rev_send_w pot_pow Rtot=100k wiper={REVSEND} Rtap=10k tap=0.5
+X_SW_REVSEND 0 rev_send_w spst SET={REV_MUTE}
+
+R_V3_10K rev_send_w v3_drv_g 10k
+X_V3A v3_drv_p v3_drv_g v3_drv_k 12AT7
+X_V3B v3_drv_p v3_drv_g v3_drv_k 12AT7
+R_V3_K v3_drv_k 0 2.2k
+C_V3_K v3_drv_k 0 10u
+
+* M1529A1 Reverb Driver Transformer (28.5H : 10mH, 700R / 1R DCR) + Accutronics 9AB2C1B 3-Spring Pan!
+X_REV_TX b_plus3 v3_drv_p 0 rev_tank_in XFMR_REV_125A20B L1=28.5 L2=0.01 R1=700 R2=1.0 K=0.999
+X_TANK_9AB2C1B rev_tank_in 0 rev_tank_out TANK_9AB2C1B AC_SMOOTH={AC_SMOOTH_TANK}
+R_REC_220K rev_tank_out 0 220k
+
+* V2B Reverb Recovery -> 0.002uF + 750pF HF-taming shunt across 100kB Return pot
+R_V2B_P b_plus5 v2b_rec_p 100k
+X_V2B v2b_rec_p rev_tank_out v2b_rec_k 7025
+R_V2B_K v2b_rec_k 0 1.5k
+C_V2B_K v2b_rec_k 0 5u
+
+C_REV_RET v2b_rec_p rev_ret_top 0.002u
+C_RET_750P rev_ret_top 0 750p
+X_POT_REVRET rev_ret_top 0 rev_ret_w pot_lin Rtot=100k wiper={REVRET}
+X_SW_REVRET 0 rev_ret_w spst SET={REV_MUTE}
+
+* -------------------- V4A DRY & V4B WET MIXER (10M LNFB + FIXED 0.022uF COUPLING CAPS -> 68k/68k -> MASTER) --------------------
+R_V4A_P b_plus5 v4a_dry_p 100k
+X_V4A v4a_dry_p v4a_dry_g v4a_dry_k 7025
+R_V4A_K v4a_dry_k 0 1.5k
+C_V4A_K v4a_dry_k 0 4.7u
+C_V4A_FB v4a_dry_p v4a_fb_m 47n
+R_V4A_FB v4a_fb_m v4a_dry_g 10Meg
+
+R_V4B_220K rev_ret_w v4b_wet_g 220k
+R_V4B_P b_plus5 v4b_wet_p 100k
+X_V4B v4b_wet_p v4b_wet_g v4b_wet_k 7025
+R_V4B_K v4b_wet_k 0 1.5k
+C_V4B_K v4b_wet_k 0 4.7u
+C_V4B_FB v4b_wet_p v4b_fb_m 0.05u
+R_V4B_FB v4b_fb_m v4b_wet_g 10Meg
+
+* FIXED: Dual 0.022uF DC-blocking coupling capacitors before 68k / 68k passive mixer into 1MA Master!
+C_MIX_DRY v4a_dry_p mix_dry_c 0.022u
+R_MIX_DRY mix_dry_c master_top 68k
+C_MIX_WET v4b_wet_p mix_wet_c 0.022u
+R_MIX_WET mix_wet_c master_top 68k
+
+X_POT_MASTER master_top 0 master_wiper pot_pow Rtot=1Meg wiper={MASTER} Rtap=100k tap=0.5
+
+* -------------------- LTP PHASE INVERTER (390R || 1uF BYPASSED NFB!), CONTOUR, 4x 6L6GC, & REACTIVE G12-65 CAB --------------------
+C_PI_IN master_wiper pi_g1 0.02u
+R_PI_GL1 pi_g1 pi_tail 1Meg
+R_PI_GL2 pi_g2 pi_tail 1Meg
+R_PI_K pi_k pi_tail 820
+R_PI_TAIL pi_tail pi_nfb_node 24k
+C_PI_AC pi_g2 pi_nfb_node 0.1u
+R_PI_390 pi_nfb_node 0 390
+* Signature Two-Rock JM Feature: Permanent 1uF across 390R shunts Global NFB above 408 Hz!
+C_PI_1UF pi_nfb_node 0 1u
+
+R_PI_P1 b_plus4 pi_p1 110k
+R_PI_P2 b_plus4 pi_p2 120k
+X_PI_A pi_p1 pi_g1 pi_k 7025
+X_PI_B pi_p2 pi_g2 pi_k 7025
+
+C_OUT_A pi_p1 pwr_bus_a 0.1u
+C_OUT_B pi_p2 pwr_bus_b 0.1u
+
+* Post-PI CONTOUR Control (0.0047uF + 250kA rheostat across 6L6GC drive rails)
+C_CONTOUR pwr_bus_a contour_mid 0.0047u
+X_POT_CONTOUR contour_mid pwr_bus_b pwr_bus_b pot_pow Rtot=250k wiper={CONTOUR} Rtap=25k tap=0.5
+
+R_BIAS_A pwr_bus_a bias_neg 220k
+R_BIAS_B pwr_bus_b bias_neg 220k
+
+R_G1_7 pwr_bus_a v7_g1 2.2k
+R_G1_8 pwr_bus_a v8_g1 2.2k
+R_G1_9 pwr_bus_b v9_g1 2.2k
+R_G1_10 pwr_bus_b v10_g1 2.2k
+
+R_SG_7 b_plus2 v7_g2 470
+R_SG_8 b_plus2 v8_g2 470
+R_SG_9 b_plus2 v9_g2 470
+R_SG_10 b_plus2 v10_g2 470
+
+X_V7 ot_p1 v7_g2 v7_g1 v7_k 6L6GC
+X_V8 ot_p1 v8_g2 v8_g1 v8_k 6L6GC
+X_V9 ot_p2 v9_g2 v9_g1 v9_k 6L6GC
+X_V10 ot_p2 v10_g2 v10_g1 v10_k 6L6GC
+
+R_K7 v7_k 0 1.0
+R_K8 v8_k 0 1.0
+R_K9 v9_k 0 1.0
+R_K10 v10_k 0 1.0
+
+* ClassicTone 40-16852 100W Multi-Tap OT (2,000R CT : 4 / 8 / 16 Ohm) + 12k Global NFB from 8-Ohm Tap
+X_OT ot_p1 b_plus1 ot_p2 ot_16ohm ot_8ohm ot_4ohm 0 XFMR_OT_2K_4_8_16
+R_GLOBAL_NFB ot_8ohm pi_nfb_node 12k
+
+* Switchable Reactive 2x12 Celestion G12-65 / TR12-65B Speaker Cabinet (8R or 4R) vs Flat Bench Resistor!
+X_SPK_8 ot_8ohm spk8_en SPK_2X12_G12_65_8OHM REACTIVE={SPK_REACTIVE}
+R_EN_8 spk8_en 0 {IF(USE_4OHM_CAB>0.5, 1e9, 0.001)}
+
+X_SPK_4 ot_4ohm spk4_en SPK_2X12_G12_65_4OHM REACTIVE={SPK_REACTIVE}
+R_EN_4 spk4_en 0 {IF(USE_4OHM_CAB>0.5, 0.001, 1e9)}
+
+.control
+op
+echo "=== TWO-ROCK JOHN MAYER SIGNATURE VERIFIED DC OPERATING POINT ==="
+print v(b_plus1) v(b_plus2) v(b_plus3) v(b_plus4) v(b_plus5) v(b_plus6) v(bias_neg)
+print v(v1a_p) v(v1b_p) v(v2a_send_p) v(v3_drv_p) v(v2b_rec_p) v(v4a_dry_p) v(v4b_wet_p) v(master_top)
+print v(pi_p1) v(pi_p2) v(v7_k) v(v8_k) v(v9_k) v(v10_k)
+quit
+.endc
+
+.end

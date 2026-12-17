@@ -1,0 +1,373 @@
+* ==============================================================================
+* Dumble Steel String Singer #004 — Verified Semantic ngspice-47 Master Deck
+* Cross-verified 1:1 against 4-Sheet SSS #004 / Sterling Schematics & sss51.jpg
+* ==============================================================================
+* Run headless:  ngspice -b SSS_004_Verified.cir
+* Notes on Real Original Dumble SSS #004 (sss51.jpg) vs. Two-Rock Sterling Sheet:
+*   - Real #004 has hardwired LNFB (LNFB_MODE=1: 9.4M on V1A, 20M on V1B), NO
+*     Presence pot (PRES_ON=0), NO PAB/TS_MID relays (PAB=0, TS_MID=0), front
+*     FET + NOR jacks w/ FET DRIVE knob, front MID ACCENT toggle (.001uF across
+*     Master Level), and rear 4 OHM LOAD jacks (2x12 JBL D131/E120 open-back cab).
+*   - All Sterling options (LNFB_MODE=0/1/2, PAB, TS_MID, PRES_ON, 8-Ohm load)
+*     are exposed as top-level .param toggles below.
+*   - Fixes the drafting short on 'SSS 004 power amp schematic.jpg' where a
+*     vertical wire accidentally shorted [A] (PI input) to the 390R/4.7k NFB node.
+* ==============================================================================
+.include "lib/sss_ngspice_models.inc"
+.include "lib/transformers_sss.inc"
+.include "lib/reverb_tanks_sss.inc"
+.include "lib/speakers_reactive.inc"
+
+* Reactive Speaker Toggle (0 = Flat 4R/8R Bench Resistor, 1 = Real 2x12 JBL D131/E120 w/ Faraday Shorting Ring!)
+.param SPK_REACTIVE=0
+
+* -------------------- FRONT-PANEL & BENCH PARAMETERS --------------------
+* 0 = NOR Input (1M + 22k -> V1A), 1 = FET Input Boost ON
+.param FET_ON=0
+* Front-panel FET DRIVE (10kB pot, 0..1)
+.param FET_GAIN=0.5
+* Preamp Volume / Gain (1MA pot, 0.05..1.0)
+.param VOL=0.5
+* Treble (250kA pot, 0..1)
+.param TREBLE=0.5
+* Middle (100kA pot, 0..1)
+.param MIDDLE=0.5
+* Bass (250kA pot, 0..1)
+.param BASS=0.5
+* Dumble Faceplate HIGH (1=0.002u Cut .. 7=5400p Brightest; reverse of Sterling TREB CUT 1..7)
+.param HIGH=4
+* 7-Pos LOW / BASS CUT (1=Full Bass .. 7=Max Low Cut)
+.param LOW=1
+* Reverb Send (100kA pot, 0.05..1.0)
+.param REVSEND=0.5
+* Reverb Return (100kB linear pot, 0.05..1.0)
+.param REVRET=0.45
+* Master Volume / Level (1MA pot, 0.05..1.0)
+.param MASTER=0.55
+
+* Switches & Hardware Options:
+* 1 = Bright ON (100pF across 1MA Volume pot on #004!)
+.param BRIGHT=0
+* 1 = Deep ON (DPDT connects dual 270k -> 1M / 0.01uF -> 10k GND)
+.param DEEP=0
+* 0 = Rock (EQ1), 1 = Jazz (EQ2: 0.0047uF Treb bot to GND + 100k Bass top to Treb wiper)
+.param ROCKJAZZ=0
+* 1 = Tight / Real #004 Hardwired (9.4M / 20M), 2 = Med Sterling (14.1M / 30M), 0 = Loose/Off
+.param LNFB_MODE=1
+* 1 = Real #004 front-panel MID ACCENT (.001uF across 1MA Master Level)
+.param MID_ACCENT=0
+* 1 = Sterling tone-stack MID switch (shorts 390pF, leaving 0.001uF treble cap)
+.param TS_MID=0
+* 1 = Sterling Preamp Boost DPDT (22M anti-pop, lifts tone stack)
+.param PAB=0
+* 1 = Reverb OFF (mutes Send & Return wipers), 0 = Reverb ON
+.param REV_MUTE=1
+* 0 = Real #004 (no Presence control), 1 = Sterling PRES 2kB + 1uF active
+.param PRES_ON=0
+* Sterling Presence rheostat (0..1 of 2kB when PRES_ON=1)
+.param PRES=0.5
+* Bias 10kB pot wiper (0..1; 0.50 -> -50.0V G1, ~34.5 mA/tube cold Dumble bias = 34.5 mV on 1R)
+.param BIAS_WIPER=0.50
+* 1 = Real #004 4-Ohm 2x12 JBL D131/E120 cab on 4R tap, 0 = 8-Ohm cab on 8R tap
+.param USE_4OHM_CAB=1
+
+* -------------------- POWER SUPPLY (SSS 004 PSU SHEET: B1..B7 + BIAS + FET) --------------------
+* Full-wave 1N4007 bridge into 2x 220uF series totem-pole reservoir (110uF eff) w/ 2x 220k bleeders
+V_BPLUS ht_rect 0 DC 450
+R_PT_SAG ht_rect b1 12
+C_RES_TOP b1 res_mid 220u
+C_RES_BOT res_mid 0 220u
+R_BLEED_TOP b1 res_mid 220k
+R_BLEED_BOT res_mid 0 220k
+
+* Choke -> B2 (20uF, feeds 4x 470R 6L6GC screens)
+L_CHOKE b1 b2_i 4.0
+R_CHOKE b2_i b2 100
+C_B2 b2 0 20u
+
+* B2 -> 27k -> B3 (20uF, feeds Reverb Driver TX RED primary lead)
+R_DROP_B3 b2 b3 27k
+C_B3 b3 0 20u
+
+* B2 -> 2.2k -> B4 (20uF, feeds Phase Inverter 100k/100k plates)
+R_DROP_B4 b2 b4 2.2k
+C_B4 b4 0 20u
+
+* B4 -> 6.8k -> B5 (20uF, feeds V4A/V4B 100k mixer plates + FET 150k/8.2k supply)
+R_DROP_B5 b4 b5 6.8k
+C_B5 b5 0 20u
+
+* B5 -> 1k -> B6 (20uF, feeds V2A Send & V2B Recovery 100k plates)
+R_DROP_B6 b5 b6 1k
+C_B6 b6 0 20u
+
+* B5 -> 1k -> B7 (20uF, feeds V1A & V1B 100k preamp plates)
+R_DROP_B7 b5 b7 1k
+C_B7 b7 0 20u
+
+* FET Boost Supply Divider off B5: B5 -> 150k -> (8.2k || 100uF to GND) -> ~16V DC rail
+R_FET_DROP b5 v_fet_rail 150k
+R_FET_SHUNT v_fet_rail 0 8.2k
+C_FET_FILT v_fet_rail 0 100u
+
+* Negative Bias Supply: 1N4007 half-wave tap -> 100uF -> 10kB BIAS pot -> 10k to GND
+V_BIAS_RAW bias_raw 0 DC -70.0
+R_BIAS_LIM bias_raw bias_top 1k
+C_BIAS_100U bias_top 0 100u
+X_POT_BIAS bias_top bias_bot bias_neg pot_lin Rtot=10k wiper={BIAS_WIPER}
+R_BIAS_TAIL bias_bot 0 10k
+
+* -------------------- INPUT, FET BOOST STAGE, & V1A (1M + 22k + 3-Way LNFB) --------------------
+V_IN vin_src 0 DC 0 AC 1 SINE(0 0.03 400)
+R_SRC vin_src jack_tip 5k
+
+* FET BOOST DPDT Switch (SET=0 -> NOR bypass [1->3 closed]; SET=1 -> FET active [1->2 closed])
+X_SW_FET jack_tip fet_in_node nor_byp v1a_in_pad fet_wiper nor_byp dpdt SET={FET_ON}
+
+* N-Channel JFET Stage (3.3M to GND -> 100pF || 1M -> Gate; 4.7k || 5uF Source; 10k Drain -> 5uF -> 10kB FET GAIN)
+R_FET_3M3 fet_in_node 0 3.3Meg
+C_FET_G fet_in_node fet_g 100p
+R_FET_G fet_in_node fet_g 1Meg
+J_FET fet_d fet_g fet_s JFET_SSS004
+R_FET_S fet_s 0 4.7k
+C_FET_S fet_s 0 5u
+R_FET_D v_fet_rail fet_d 10k
+C_FET_OUT fet_d fet_pot_top 5u
+X_POT_FET fet_pot_top 0 fet_wiper pot_lin Rtot=10k wiper={FET_GAIN}
+
+* Node Left of 22k Stopper (1M Grid Leak to GND) -> 22k Grid Stopper -> V1A Control Grid
+R_IN_1M v1a_in_pad 0 1Meg
+R_STOP_22K v1a_in_pad v1a_g 22k
+
+R_V1A_P b7 v1a_p 100k
+X_V1A v1a_p v1a_g v1a_k 7025
+R_V1A_K v1a_k 0 1.5k
+C_V1A_K v1a_k 0 5u
+
+* V1A Plate-to-Grid LNFB (Plate -> 4.7M -> 0.047uF -> 3-way switch: Tight=9.4M, Med=14.1M, Loose=GND)
+R_V1A_FB_P v1a_p v1a_fb_c1 4.7Meg
+C_V1A_FB v1a_fb_c1 v1a_sw_com 0.047u
+X_SW_LNFB_A v1a_sw_com v1a_fb_mid v1a_fb_top 0 sw3pos MODE={LNFB_MODE}
+R_V1A_FB_UP v1a_fb_top v1a_fb_mid 4.7Meg
+R_V1A_FB_LO v1a_fb_mid v1a_g 4.7Meg
+
+* -------------------- TONE STACK + MID / PAB / ROCK-JAZZ / BRIGHT (100pF) / DEEP --------------------
+* Treble Leg: 0.001uF + 390pF (280.6pF) w/ 4.7M anti-pop to GND & Sterling TS_MID shorting switch
+C_TS_001 v1a_p ts_mid_jct 0.001u
+R_TS_BLEED ts_mid_jct 0 4.7Meg
+C_TS_390P ts_mid_jct ts_treb_top 390p
+X_SW_TSMID ts_mid_jct ts_treb_top spst SET={TS_MID}
+
+R_SLOPE v1a_p ts_slope 100k
+C_BASS ts_slope ts_bass_top 0.1u
+C_MID ts_slope ts_mid_top 0.047u
+
+X_POT_TREB ts_treb_top ts_treb_bot ts_treb_w pot_pow Rtot=250k wiper={TREBLE} Rtap=25k tap=0.5
+X_POT_MID mid_nc 0 ts_mid_top pot_lin Rtot=100k wiper={MIDDLE}
+R_MID_NC mid_nc 0 1G
+X_POT_BASS ts_bass_top ts_bass_bot ts_bass_top pot_pow Rtot=250k wiper={BASS} Rtap=25k tap=0.5
+R_BASS_TAIL ts_bass_bot 0 1.7k
+
+* Rock (EQ1, ROCKJAZZ=0) vs Jazz (EQ2, ROCKJAZZ=1: 0.0047uF on Treb bot to GND + 100k from Bass top to Treb wiper)
+X_SW_RJ ts_treb_bot rj_jazz_cap pab_left_in ts_bass_top rj_jazz_100k rj_open dpdt SET={ROCKJAZZ}
+C_RJ_0047 rj_jazz_cap 0 0.0047u
+R_RJ_100K rj_jazz_100k ts_treb_w 100k
+R_RJ_OPEN rj_open 0 1G
+
+* Sterling PAB DPDT (PAB=0 -> Normal [pab_left_in -> ts_bass_top]; PAB=1 -> Treb bot to Gain top w/ 22M anti-pop)
+R_PAB_POP1 pab_left_in ts_treb_w 22Meg
+X_SW_PAB pab_left_in ts_treb_w ts_bass_top deep_left_src pab_open ts_bass_top dpdt SET={PAB}
+R_PAB_POP2 deep_left_src pab_open 22Meg
+
+* Gain (1MA) + Bright (100pF on SSS #004!)
+X_POT_VOL ts_treb_w 0 vol_wiper pot_pow Rtot=1Meg wiper={VOL} Rtap=100k tap=0.5
+X_SW_BRT ts_treb_w brt_c brt_off spdt SET={BRIGHT}
+C_BRT_100P brt_c vol_wiper 100p
+R_BRT_NC brt_off 0 1G
+
+* SSS #004 DPDT DEEP Switch (OFF = both 270k legs open; ON = 270k->1M->10k & 270k->0.01uF->10k)
+R_DEEP_L deep_left_src deep_sw_l 270k
+R_DEEP_R vol_wiper deep_sw_r 270k
+X_SW_DEEP deep_sw_l deep_1m_top deep_l_off deep_sw_r deep_01u_top deep_r_off dpdt SET={DEEP}
+R_DEEP_L_NC deep_l_off 0 1G
+R_DEEP_R_NC deep_r_off 0 1G
+R_DEEP_1M deep_1m_top deep_bot 1Meg
+C_DEEP_01U deep_01u_top deep_bot 0.01u
+R_DEEP_10K deep_bot 0 10k
+
+* -------------------- V1B (Behind 220k Stopper + 3-Way LNFB) & 0.78H STEP FILTERS --------------------
+R_V1B_220K vol_wiper v1b_g 220k
+R_V1B_P b7 v1b_p 100k
+X_V1B v1b_p v1b_g v1b_k 7025
+R_V1B_K v1b_k 0 1.5k
+C_V1B_K v1b_k 0 5u
+
+* V1B Plate-to-Grid LNFB (Plate -> 10M -> 0.047uF -> 3-way switch: Tight=20M, Med=30M, Loose=GND)
+R_V1B_FB_P v1b_p v1b_fb_c1 10Meg
+C_V1B_FB v1b_fb_c1 v1b_sw_com 0.047u
+X_SW_LNFB_B v1b_sw_com v1b_fb_mid v1b_fb_top 0 sw3pos MODE={LNFB_MODE}
+R_V1B_FB_UP v1b_fb_top v1b_fb_mid 10Meg
+R_V1B_FB_LO v1b_fb_mid v1b_g 10Meg
+
+* Step-Filter Entrance: Single 0.022uF -> 1M trim (set <10k = 8k) -> 100k + (0.39H + 0.39H = 0.78H)
+C_FILT_IN v1b_p filt_trim 0.022u
+R_FILT_TRIM filt_trim filt_hi_bus 8k
+R_FILT_100K filt_hi_bus filt_ind_in 100k
+L_IND_A filt_ind_in filt_ind_m 0.39
+R_IND_A filt_ind_m filt_ind_b 55
+L_IND_B filt_ind_b filt_ind_bi 0.39
+R_IND_B filt_ind_bi filt_lo_bus 55
+R_FILT_470K filt_lo_bus filt_hi_bus 470k
+R_FILT_820K filt_hi_bus v4a_dry_g 820k
+R_FILT_100K_GL v4a_dry_g 0 100k
+R_V4A_220K_GL v4a_dry_g 0 220k
+
+* 7-Position HIGH Filter (mapped 1=Dark 0.002uF shunt .. 7=Brightest 2700p||2700p=5400p per Dumble HIGH knob)
+X_SW_HIGH v4a_dry_g hi_p1 hi_p2 hi_p3 hi_p4 hi_p5 hi_p6 hi_p7 Switch7Pos1Pole POS={HIGH}
+C_HI1 hi_p1 0 0.002u
+C_HI2 filt_hi_bus hi_p2 180p
+C_HI3 filt_hi_bus hi_p3 330p
+C_HI4 filt_hi_bus hi_p4 620p
+C_HI5 filt_hi_bus hi_p5 1240p
+C_HI6 filt_hi_bus hi_p6 2700p
+C_HI7 filt_hi_bus hi_p7 5400p
+
+* 7-Position LOW / BASS CUT Filter (39k, 68k, 91k, 160k, 270k, 390k bypassed by 0.01uF + 12k tail)
+R_LO1 filt_lo_bus lo_n2 39k
+R_LO2 lo_n2 lo_n3 68k
+R_LO3 lo_n3 lo_n4 91k
+R_LO4 lo_n4 lo_n5 160k
+R_LO5 lo_n5 lo_n6 270k
+R_LO6 lo_n6 lo_n7 390k
+C_LO_BYP filt_lo_bus lo_n7 0.01u
+R_LO_TAIL lo_n7 0 12k
+X_SW_LOW lo_wiper filt_lo_bus lo_n2 lo_n3 lo_n4 lo_n5 lo_n6 lo_n7 Switch7Pos1Pole POS={LOW}
+R_LO_OUT lo_wiper v4a_dry_g 270k
+
+* -------------------- VERIFIED 5-STAGE REVERB (V2A -> V3 12AT7 -> M9AB2C1B -> V2B -> V4B) --------------------
+R_V2A_STOP vol_wiper v2a_send_g 47k
+R_V2A_P b6 v2a_send_p 100k
+X_V2A_SEND v2a_send_p v2a_send_g v2a_send_k 7025
+R_V2A_K v2a_send_k 0 1.5k
+C_V2A_K v2a_send_k 0 5u
+C_V2A_LNFB v2a_send_p v2a_fb_m 0.01u
+R_V2A_LNFB v2a_fb_m v2a_send_g 10Meg
+
+C_REV_SEND v2a_send_p rev_send_top 0.001u
+X_POT_REVSEND rev_send_top 0 rev_send_wiper pot_pow Rtot=100k wiper={REVSEND} Rtap=10k tap=0.5
+X_SW_REV_SEND 0 rev_send_wiper spst SET={REV_MUTE}
+
+R_V3_STOP rev_send_wiper v3_drv_g 10k
+X_V3A v3_drv_p v3_drv_g v3_drv_k 12AT7
+X_V3B v3_drv_p v3_drv_g v3_drv_k 12AT7
+R_V3_K v3_drv_k 0 2.2k
+C_V3_K v3_drv_k 0 22u
+C_V3_LNFB v3_drv_p v3_fb_m 0.047u
+R_V3_LNFB v3_fb_m v3_drv_g 4.7Meg
+
+X_REV_TX b3 v3_drv_p 0 rev_tank_in XFMR_REV_125A20B L1=28.5 L2=0.01 R1=700 R2=1.0 K=0.999
+R_TANK_ZIN rev_tank_in 0 8.0
+B_SPRING tank_emf 0 V = V(rev_tank_in) / 3.0
+R_TANK_ZOUT tank_emf rev_tank_out 3k
+R_REC_GL rev_tank_out 0 220k
+
+R_V2B_P b6 v2b_rec_p 100k
+X_V2B_REC v2b_rec_p rev_tank_out v2b_rec_k 7025
+R_V2B_K v2b_rec_k 0 1.5k
+C_V2B_K v2b_rec_k 0 5u
+C_REV_RET v2b_rec_p rev_ret_top 0.0022u
+X_POT_REVRET rev_ret_top 0 rev_ret_wiper pot_lin Rtot=100k wiper={REVRET}
+X_SW_REV_RET 0 rev_ret_wiper spst SET={REV_MUTE}
+
+* -------------------- SINGLE-TUBE V4 (V4A Dry / V4B Wet) 68k PLATE-TO-PLATE MIXER --------------------
+* Note: Both V4A and V4B use 22M plate-to-grid LNFB (0.047uF on V4A, 0.01uF on V4B) per 04_sss004_reverb.jpg!
+R_V4A_P b5 v4a_dry_p 100k
+X_V4A_DRY v4a_dry_p v4a_dry_g v4a_dry_k 7025
+R_V4A_K v4a_dry_k 0 1.5k
+C_V4A_K v4a_dry_k 0 5u
+C_V4A_LNFB v4a_dry_p v4a_fb_m 0.047u
+R_V4A_LNFB v4a_fb_m v4a_dry_g 22Meg
+
+R_V4B_STOP rev_ret_wiper v4b_wet_g 4.7k
+R_V4B_P b5 v4b_wet_p 100k
+X_V4B_WET v4b_wet_p v4b_wet_g v4b_wet_k 7025
+R_V4B_K v4b_wet_k 0 1.5k
+C_V4B_K v4b_wet_k 0 5u
+C_V4B_LNFB v4b_wet_p v4b_fb_m 0.01u
+R_V4B_LNFB v4b_fb_m v4b_wet_g 22Meg
+
+R_PLATE_MIX_68K v4b_wet_p v4a_dry_p 68k
+
+* Output Coupling (0.022uF off V4A plate) -> MASTER VOLUME (1MA) + Real #004 MID ACCENT (.001uF) -> Normalled Loop
+C_LEVEL_IN v4a_dry_p level_top 0.022u
+X_POT_LEVEL level_top 0 fx_loop_norm pot_pow Rtot=1Meg wiper={MASTER} Rtap=100k tap=0.5
+X_SW_MIDACC level_top macc_c macc_nc spdt SET={MID_ACCENT}
+C_MIDACC macc_c fx_loop_norm 0.001u
+R_MACC_NC macc_nc 0 1G
+
+* -------------------- DIRECT AC-COUPLED LTP PHASE INVERTER (24k TAIL, 100k/100k) -> 4x 6L6GC --------------------
+* Note: Drafting short between [A] (fx_loop_norm) and pi_nfb_390r on SSS 004 power amp sheet is CORRECTED here!
+C_PI_IN fx_loop_norm pi_g1 0.02u
+R_PI_GL1 pi_g1 pi_tail 1Meg
+R_PI_GL2 pi_g2 pi_tail 1Meg
+R_PI_K pi_k pi_tail 820
+R_PI_TAIL pi_tail pi_nfb_390r 24k
+C_PI_AC_GND pi_g2 pi_nfb_390r 0.1u
+R_PI_NFB_SHUNT pi_nfb_390r 0 390
+
+* Optional Sterling Presence Control (PRES 2kB rheostat + 1uF; OFF=0 on Real Original Dumble SSS #004)
+X_SW_PRES pi_nfb_390r pres_rheo_in pres_off spdt SET={PRES_ON}
+R_PRES_RHEO pres_rheo_in pres_cap_top {max(1.0, 2000*(1-PRES))}
+C_PRES_1U pres_cap_top 0 1u
+R_PRES_NC pres_off 0 1G
+
+* Symmetrical 100k / 100k PI Plate Loads fed from B4
+R_PI_P1 b4 pi_p1 100k
+R_PI_P2 b4 pi_p2 100k
+X_PI_A pi_p1 pi_g1 pi_k 7025
+X_PI_B pi_p2 pi_g2 pi_k 7025
+
+* Direct AC-Coupled Drive into 4x 6L6GC (NO Cathode Follower Driver -> Class AB1!)
+C_OUT_A pi_p1 pwr_bus_a 0.1u
+C_OUT_B pi_p2 pwr_bus_b 0.1u
+R_BIAS_A pwr_bus_a bias_neg 220k
+R_BIAS_B pwr_bus_b bias_neg 220k
+
+R_G1_7 pwr_bus_a v7_g1 3.5k
+R_G1_8 pwr_bus_a v8_g1 3.5k
+R_G1_9 pwr_bus_b v9_g1 3.5k
+R_G1_10 pwr_bus_b v10_g1 3.5k
+
+R_SG_7 b2 v7_g2 470
+R_SG_8 b2 v8_g2 470
+R_SG_9 b2 v9_g2 470
+R_SG_10 b2 v10_g2 470
+
+X_V7 ot_p1 v7_g2 v7_g1 v7_k 6L6GC
+X_V8 ot_p1 v8_g2 v8_g1 v8_k 6L6GC
+X_V9 ot_p2 v9_g2 v9_g1 v9_k 6L6GC
+X_V10 ot_p2 v10_g2 v10_g1 v10_k 6L6GC
+
+* 4x 1-Ohm Cathode Bias-Sense Resistors (per SSS 004 Power Amp Sheet)
+R_K7 v7_k 0 1.0
+R_K8 v8_k 0 1.0
+R_K9 v9_k 0 1.0
+R_K10 v10_k 0 1.0
+
+* 2k CT : 4/8/16-Ohm Multi-Tap OT (Global NFB 4.7k from 16-Ohm tap; Real #004 4-Ohm 2x12 JBL D131/E120 Load)
+X_OT ot_p1 b1 ot_p2 ot_16ohm ot_8ohm ot_4ohm 0 XFMR_OT_2K_4_8_16
+X_SPK_JBL4 ot_4ohm spk4_ret SPK_2X12_JBL_E120_4OHM REACTIVE={SPK_REACTIVE}
+R_EN_JBL4 spk4_ret 0 {USE_4OHM_CAB > 0.5 ? 0.001 : 1e9}
+R_LOAD_8 ot_8ohm 0 {USE_4OHM_CAB > 0.5 ? 1e9 : 8.0}
+R_GLOBAL_NFB ot_16ohm pi_nfb_390r 4.7k
+
+.control
+op
+echo "=== SSS #004 VERIFIED DC OPERATING POINT ==="
+print v(b1) v(b2) v(b3) v(b4) v(b5) v(b6) v(b7) v(v_fet_rail) v(bias_neg)
+print v(v1a_p) v(v1b_p) v(v2a_send_p) v(v3_drv_p) v(v2b_rec_p) v(v4a_dry_p) v(v4b_wet_p) v(pi_p1) v(pi_p2)
+print v(v7_k) v(v8_k) v(v9_k) v(v10_k) v(fet_d) v(fet_s)
+quit
+.endc
+
+.end

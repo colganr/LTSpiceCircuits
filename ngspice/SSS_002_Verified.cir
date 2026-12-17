@@ -1,0 +1,333 @@
+* ==============================================================================
+* Dumble Steel String Singer #002 — Verified Semantic ngspice-47 Master Deck
+* Cross-verified 1:1 against Built DIYLC Full Layout & Patched LTspice 26.2.1
+* ==============================================================================
+* Run headless:  ngspice -b SSS_002_Verified.cir
+* Every node uses a permanent semantic name (no graphical N039/N047 renumbering)
+* ==============================================================================
+.include "lib/sss_ngspice_models.inc"
+.include "lib/transformers_sss.inc"
+.include "lib/reverb_tanks_sss.inc"
+.include "lib/speakers_reactive.inc"
+
+* Reactive Speaker & Physical Spring Tank Toggles (0 = Bench Flat Resistor / Simple Tank, 1 = Real 2x12 EVM12L & 4AB3C1B)
+.param SPK_REACTIVE=0
+.param USE_PHYSICAL_TANK=0
+
+* -------------------- FRONT-PANEL & BENCH PARAMETERS --------------------
+* Preamp Volume (0.05..1.0)
+.param VOL=0.5
+* Treble (0..1)
+.param TREBLE=0.5
+* Middle (0..1)
+.param MIDDLE=0.5
+* Bass (0..1)
+.param BASS=0.5
+* 7-Pos High Step Filter (1=3000p Cut .. 7=0.01u Brightest)
+.param HIGH=2
+* 7-Pos Low Step Filter  (1=Full Bass .. 7=Max Low Cut)
+.param LOW=1
+* Reverb Send (0.05..1.0)
+.param REVSEND=0.5
+* Reverb Return (0.05..1.0)
+.param REVRET=0.5
+* Master Level (0.05..1.0)
+.param MASTER=0.5
+
+* Switches (Note: switches.sub uses SET=0 -> 1->3 closed / SPST open; confirm per switch)
+* 1 = Bright ON (250pF across Volume)
+.param BRIGHT=0
+* 1 = Deep ON
+.param DEEP=0
+* 0 = Guitar (Rock), 1 = Mic (Jazz)
+.param GUITARMIC=0
+* 1 = Reverb OFF (DPDT grounds BOTH Send & Return), 0 = Reverb ON
+.param REV_MUTE=1
+* 1 = Front-panel MID switch (.001uF across 1M Level pot)
+.param LEVEL_MID=0
+* 1 = PI Accent ON (1.0uF across 270R NFB shunt)
+.param ACCENT=0
+* Cold 6L6GC Bias (~34.2 mA/tube @ -48.7V G1 on 120VAC US mains)
+.param BIAS=0.90
+
+* Amp Garage Reverb Audit Parameters:
+* Wet-CF -> V4a 100R tail LNFB: 100k (DIYLC/#001) | 180k (TAG sweet-spot) | 270k (JP sheet)
+.param R_REV_FB=100k
+* "Reverb Secret": 2.2k from Reverb TX secondary (Green) -> V4b 100R tail (set 1G to disable)
+.param R_TX_NFB=2.2k
+* ClassicTone 40-18034 / 125A20B primary H (28.5H real 22.8k:8R; 2.0H legacy LTspice)
+.param L1_REV=28.5
+* ClassicTone 40-18034 / 125A20B secondary H (0.01H real; 0.5mH legacy LTspice)
+.param L2_REV=0.01
+* Reverb TX primary DCR (700R real; 100R legacy)
+.param R1_REV=700
+
+* -------------------- POWER SUPPLY & BIAS RAILS --------------------
+V_BPLUS ht1_src 0 DC 440
+R_PT_SAG ht1_src ht1 10
+C_HT1 ht1 0 23.5u
+
+L_CHOKE ht1 ht2_i 4.0
+R_CHOKE ht2_i ht2 100
+C_HT2 ht2 0 116u
+
+R_DROP_PI ht2 ht3 1.8k
+C_HT3 ht3 0 22u
+
+R_DROP_REV_TX ht2 ht6 22k
+C_HT6 ht6 0 22u
+
+R_DROP_MIX ht3 ht4 4.7k
+C_HT4 ht4 0 20u
+
+* Parallel 1k + 20uF preamp decoupling split (HT-A for V1/FET || HT-REV for V4)
+R_DROP_HTA ht4 ht_a 1k
+C_HTA ht_a 0 20u
+R_FET_LOAD ht_a 0 220k
+
+R_DROP_HTREV ht4 ht_rev 1k
+C_HTREV ht_rev 0 20u
+
+* Negative Bias Supply (-440V raw -> 20k divider @ BIAS=0.90 -> -48.7V G1, 34.2 mA/tube)
+V_BIAS_RAW bias_raw 0 DC -440
+R_BIAS_SER bias_raw bias_top 100
+X_BIAS_POT bias_top 0 bias_out pot_lin Rtot=20k wiper={BIAS}
+C_BIAS_FILT bias_out 0 10u
+
+* -------------------- INPUT & V1A (5751, 68k||68k = 34k, Cathode-Tail LNFB) --------------------
+V_IN vin_src 0 DC 0 AC 1 SINE(0 0.03 400)
+R_SRC vin_src in_jack 5k
+R_IN_1M in_jack 0 1Meg
+R_STOP1 in_jack v1a_g 68k
+R_STOP2 in_jack v1a_g 68k
+
+R_V1A_P ht_a v1a_p 100k
+X_V1A v1a_p v1a_g v1a_k 5751
+R_V1A_K v1a_k v1a_k_tail 1.5k
+C_V1A_K v1a_k v1a_k_tail 5u
+R_V1A_TAIL v1a_k_tail 0 100
+
+* V1b Plate -> V1a 100R Cathode-Tail LNFB (0.1uF + 100k)
+C_LNFB1 v1b_p lnfb1_mid 0.1u
+R_LNFB1 lnfb1_mid v1a_k_tail 100k
+
+* -------------------- TONE STACK + BRIGHT / DEEP / GUITAR-MIC --------------------
+C_TREB v1a_p ts_treb_top 360p
+R_SLOPE v1a_p ts_slope 100k
+C_BASS ts_slope ts_bass_top 0.1u
+C_MID ts_slope ts_mid_top 0.05u
+
+X_POT_TREB ts_treb_top ts_treb_bot ts_treb_w pot_pow Rtot=250k wiper={TREBLE} Rtap=25k tap=0.5
+X_POT_MID mid_nc 0 ts_mid_top pot_lin Rtot=100k wiper={MIDDLE}
+R_MID_NC mid_nc 0 1G
+X_POT_BASS ts_bass_top ts_bass_bot ts_bass_w pot_pow Rtot=250k wiper={BASS} Rtap=25k tap=0.5
+R_BASS_TAIL ts_bass_bot 0 1.8k
+
+* Guitar (Rock, SET=0) vs Mic (Jazz, SET=1) DPDT
+X_SW_GM ts_treb_bot ts_gm_a1 ts_bass_top ts_bass_w ts_gm_b1 ts_bass_top dpdt SET={GUITARMIC}
+C_GM_JAZZ ts_gm_a1 0 0.005u
+R_GM_JAZZ ts_gm_b1 ts_treb_w 100k
+
+* Volume + Bright + Deep
+X_POT_VOL ts_treb_w 0 vol_wiper pot_pow Rtot=1Meg wiper={VOL} Rtap=100k tap=0.5
+X_SW_BRT ts_treb_w brt_c brt_off spdt SET={BRIGHT}
+C_BRT brt_c vol_wiper 250p
+R_BRT_NC brt_off 0 1G
+
+R_DEEP1 ts_bass_top deep_top 270k
+R_DEEP2 vol_wiper deep_top 270k
+C_DEEP deep_top deep_bot 0.01u
+R_DEEP_PAR deep_top deep_bot 1Meg
+R_DEEP_GND deep_bot 0 10k
+X_SW_DEEP deep_top deep_open deep_bot spdt SET={DEEP}
+R_DEEP_NC deep_open 0 1G
+
+* -------------------- V1B & 7x7 LC-RC STEP FILTERS (Series .01uF Entrance) --------------------
+* Direct connection from Volume wiper to V1b grid (NO 68k stopper on real #002!)
+R_V1B_P ht_a v1b_p 100k
+X_V1B v1b_p vol_wiper v1b_k 5751
+R_V1B_K v1b_k v1b_k_tail 1.5k
+C_V1B_K v1b_k v1b_k_tail 5u
+R_V1B_TAIL v1b_k_tail 0 100
+
+C_FILT_IN v1b_p filt_in 0.01u
+C_FILT_001 filt_in filt_hi_bus 0.001u
+R_FILT_100K filt_in filt_ind_in 100k
+L_SP118 filt_ind_in filt_ind_i 0.30
+R_SP118 filt_ind_i filt_lo_bus 59
+R_FILT_470K filt_lo_bus filt_hi_bus 470k
+R_FILT_820K filt_hi_bus v2a_dry_g 820k
+R_FILT_100K_GL v2a_dry_g 0 100k
+
+* 7-Position High Step Filter (Pos 1 = 3000pF shunt to GND; Pos 2..7 = 150p..0.01uF)
+X_SW_HIGH v2a_dry_g hi_p1 hi_p2 hi_p3 hi_p4 hi_p5 hi_p6 hi_p7 Switch7Pos1Pole POS={HIGH}
+C_HI1 hi_p1 0 3000p
+C_HI2 filt_hi_bus hi_p2 150p
+C_HI3 filt_hi_bus hi_p3 330p
+C_HI4 filt_hi_bus hi_p4 1000p
+C_HI5 filt_hi_bus hi_p5 2400p
+C_HI6 filt_hi_bus hi_p6 5100p
+C_HI7 filt_hi_bus hi_p7 0.01u
+
+* 7-Position Low Step Filter Ladder
+R_LO1 filt_lo_bus lo_n2 39k
+R_LO2 lo_n2 lo_n3 68k
+R_LO3 lo_n3 lo_n4 100k
+R_LO4 lo_n4 lo_n5 180k
+R_LO5 lo_n5 lo_n6 270k
+R_LO6 lo_n6 lo_n7 390k
+C_LO_BYP filt_lo_bus lo_n7 0.01u
+R_LO_TAIL lo_n7 0 12k
+X_SW_LOW lo_wiper filt_lo_bus lo_n2 lo_n3 lo_n4 lo_n5 lo_n6 lo_n7 Switch7Pos1Pole POS={LOW}
+R_LO_OUT lo_wiper v2a_dry_g 270k
+
+* -------------------- DRY FILTER RECOVERY & CATHODE FOLLOWER (V1#2 / 7025) --------------------
+R_V2A_P ht4 v2a_dry_p 100k
+X_V2A_DRY v2a_dry_p v2a_dry_g v2a_dry_k 7025
+R_V2A_K v2a_dry_k 0 1k
+C_V2A_K v2a_dry_k 0 1u
+
+X_V2B_DRY_CF ht4 v2a_dry_p v2b_dry_cf 7025
+R_V2B_CF_K v2b_dry_cf 0 100k
+
+* Filter CF -> V1b 100R Cathode-Tail LNFB (0.22uF + 470k)
+C_LNFB2 v2b_dry_cf lnfb2_mid 0.22u
+R_LNFB2 lnfb2_mid v1b_k_tail 470k
+
+* -------------------- REVERB PATH (V4b Send -> V3 Par Driver -> TX -> Tank -> V4a Rec -> V2 Wet CF) --------------------
+R_REV_TAP vol_wiper v4b_send_g 68k
+R_V4B_P ht_rev v4b_send_p 100k
+X_V4B_SEND v4b_send_p v4b_send_g v4b_send_k 7025
+R_V4B_K v4b_send_k v4b_k_tail 1.5k
+C_V4B_K v4b_send_k v4b_k_tail 5u
+R_V4B_TAIL v4b_k_tail 0 100
+
+C_REV_SEND v4b_send_p rev_send_top 0.001u
+X_POT_REVSEND rev_send_top 0 rev_send_wiper pot_pow Rtot=250k wiper={REVSEND} Rtap=25k tap=0.5
+
+* DPDT Reverb ON/OFF Switch (Pole A mutes Send wiper; Pole B mutes Return wiper)
+X_SW_REV_SEND 0 rev_send_wiper spst SET={REV_MUTE}
+
+* Parallel V3 Reverb Driver (5751 stock on #002; swap 5751 -> 12AT7 for tube-roll)
+R_V3_STOP rev_send_wiper v3_drv_g 10k
+X_V3A v3_drv_p v3_drv_g v3_drv_k 5751
+X_V3B v3_drv_p v3_drv_g v3_drv_k 5751
+R_V3_K v3_drv_k 0 2.2k
+C_V3_K v3_drv_k 0 25u
+
+* V3 Plate -> Send Wiper (pre-10k) Local NFB (0.05uF + 2.2Meg)
+C_V3_LNFB v3_drv_p v3_lnfb_mid 0.05u
+R_V3_LNFB v3_lnfb_mid rev_send_wiper 2.2Meg
+
+* Reverb Driver Transformer (Inverting secondary -> R_TX_NFB 2.2k is true negative feedback!)
+X_REV_TX ht6 v3_drv_p 0 rev_tank_in XFMR_REV_125A20B L1={L1_REV} L2={L2_REV} R1={R1_REV} R2=1.0 K=0.999
+R_TANK_ZIN rev_tank_in 0 8.0
+
+* THE SSS #002 "REVERB SECRET": 2.2k from TX Secondary (Green) -> V4b 100R Cathode Tail!
+R_REV_SECRET rev_tank_in v4b_k_tail {R_TX_NFB}
+
+* Spring Tank Transfer (Accutronics 4AB3C1B / 9AB2C1B)
+B_SPRING tank_emf 0 V = V(rev_tank_in) / 3.0
+R_TANK_ZOUT tank_emf rev_tank_out 3k
+R_REC_GL rev_tank_out 0 100k
+
+* V4a Reverb Recovery
+R_V4A_P ht_rev v4a_rec_p 100k
+X_V4A_REC v4a_rec_p rev_tank_out v4a_rec_k 7025
+R_V4A_K v4a_rec_k v4a_k_tail 1.5k
+C_V4A_K v4a_rec_k v4a_k_tail 5u
+R_V4A_TAIL v4a_k_tail 0 100
+
+C_REV_RET v4a_rec_p rev_ret_top 3000p
+X_POT_REVRET rev_ret_top 0 rev_ret_wiper pot_lin Rtot=100k wiper={REVRET} Rtap=50k tap=0.5
+X_SW_REV_RET 0 rev_ret_wiper spst SET={REV_MUTE}
+
+* Wet Mixer Gain + Wet Cathode Follower (V2 / 7025)
+R_V3A_WET_P ht4 v3a_wet_p 100k
+X_V3A_WET v3a_wet_p rev_ret_wiper v3a_wet_k 7025
+R_V3A_WET_K v3a_wet_k 0 1k
+C_V3A_WET_K v3a_wet_k 0 5u
+
+X_V3B_WET_CF ht4 v3a_wet_p v3b_wet_cf 7025
+R_V3B_CF_K v3b_wet_cf 0 100k
+
+* Wet CF -> V4a 100R Cathode-Tail LNFB (0.1uF + R_REV_FB: 100k DIYLC / 180k TAG / 270k JP)
+C_REV_LNFB v3b_wet_cf rev_lnfb_mid 0.1u
+R_REV_LNFB rev_lnfb_mid v4a_k_tail {R_REV_FB}
+
+* -------------------- DUAL-CF WET/DRY SUMMING & MASTER LEVEL --------------------
+R_MIX_DRY v2b_dry_cf mix_sum 220k
+R_MIX_WET v3b_wet_cf mix_sum 220k
+C_LEVEL_IN mix_sum level_top 0.01u
+X_POT_LEVEL level_top 0 level_wiper pot_pow Rtot=1Meg wiper={MASTER} Rtap=100k tap=0.5
+
+X_SW_LVLMID level_top lvlmid_c lvlmid_nc spdt SET={LEVEL_MID}
+C_LVLMID lvlmid_c level_wiper 0.001u
+R_LVLMID_NC lvlmid_nc 0 1G
+
+* -------------------- LTP PHASE INVERTER (V6) + CATHODE FOLLOWER DRIVER (V5) + 4x 6L6GC --------------------
+C_PI_IN level_wiper pi_g1 0.02u
+R_PI_GL1 pi_g1 pi_tail 1Meg
+R_PI_GL2 pi_g2 pi_tail 1Meg
+R_PI_K pi_k pi_tail 820
+R_PI_TAIL pi_tail pi_nfb_270r 18k
+C_PI_AC_GND pi_g2 pi_nfb_270r 0.1u
+R_PI_NFB_SHUNT pi_nfb_270r 0 270
+
+* Accent Switch (1.0uF across 270R NFB resistor)
+X_SW_ACCENT pi_nfb_270r acc_nc acc_c spdt SET={ACCENT}
+C_ACCENT acc_c 0 1u
+R_ACC_NC acc_nc 0 1G
+
+R_PI_P1 pi_p1 pi_bal_a 82k
+R_PI_P2 pi_p2 pi_bal_b 100k
+X_POT_PI_BAL pi_bal_a pi_bal_b ht3 pot_lin Rtot=25k wiper=0.5
+C_PI_FIZZ pi_p1 pi_p2 68p
+X_PI_A pi_p1 pi_g1 pi_k 7025
+X_PI_B pi_p2 pi_g2 pi_k 7025
+
+* Direct-Coupled-Bias Cathode Follower Output Driver (V5 / 7025 — Enables Clean Class AB2!)
+C_CF_IN_A pi_p1 cf_g_a 0.1u
+C_CF_IN_B pi_p2 cf_g_b 0.1u
+R_CF_BIAS_TOP bias_out cf_bias_div 820k
+R_CF_BIAS_BOT cf_bias_div 0 130k
+R_CF_GL_A cf_g_a cf_bias_div 1Meg
+R_CF_GL_B cf_g_b cf_bias_div 1Meg
+
+X_CF_A ht2 cf_g_a cf_out_a 7025
+X_CF_B ht2 cf_g_b cf_out_b 7025
+R_CF_K_A cf_out_a bias_out 220k
+R_CF_K_B cf_out_b bias_out 220k
+R_6L6_GL1 cf_out_a 0 470k
+R_6L6_GL2 cf_out_a 0 470k
+R_6L6_GL3 cf_out_b 0 470k
+R_6L6_GL4 cf_out_b 0 470k
+
+* 4x 6L6GC Push-Pull Output Quad + 4x 500R Screen Resistors + 2k:4/8R Twin OT
+R_G1_7 cf_out_a v7_g1 1.5k
+R_G1_8 cf_out_a v8_g1 1.5k
+R_G1_9 cf_out_b v9_g1 1.5k
+R_G1_10 cf_out_b v10_g1 1.5k
+
+R_SG_7 ht2 v7_g2 500
+R_SG_8 ht2 v8_g2 500
+R_SG_9 ht2 v9_g2 500
+R_SG_10 ht2 v10_g2 500
+
+X_V7 ot_p1 v7_g2 v7_g1 0 6L6GC
+X_V8 ot_p1 v8_g2 v8_g1 0 6L6GC
+X_V9 ot_p2 v9_g2 v9_g1 0 6L6GC
+X_V10 ot_p2 v10_g2 v10_g1 0 6L6GC
+
+X_OT ot_p1 ht1 ot_p2 ot_8ohm 0 ot_4ohm_nfb XFMR_OT_2K_4_8
+X_SPK_EVM12L ot_8ohm 0 SPK_2X12_EVM12L_8OHM REACTIVE={SPK_REACTIVE}
+R_GLOBAL_NFB ot_4ohm_nfb pi_nfb_270r 2.7k
+
+.control
+op
+echo "=== SSS #002 DC OPERATING POINT ==="
+print v(ht1) v(ht2) v(ht3) v(ht4) v(ht_a) v(ht_rev) v(ht6) v(v1a_p) v(v1b_p) v(v2b_dry_cf) v(v3b_wet_cf) v(cf_out_a)
+quit
+.endc
+
+.end

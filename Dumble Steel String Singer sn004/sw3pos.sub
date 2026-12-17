@@ -1,0 +1,9 @@
+* 3-Position Switch for SSS #004 / Sterling 3PDT LNFB (MODE: 1=Tight, 2=Med, 0=Loose/GND)
+.SUBCKT sw3pos 1 2 3 4
+R1 1 2 {IF(MODE>0.5,IF(MODE<1.5,EPS,OFF),OFF)}
+R2 1 3 {IF(MODE>=1.5,EPS,OFF)}
+R3 1 4 {IF(MODE<=0.5,EPS,OFF)}
+.param MODE=1
+.param EPS=0.001
+.param OFF=1000000Meg
+.ENDS sw3pos

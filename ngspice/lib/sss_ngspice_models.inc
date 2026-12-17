@@ -1,0 +1,125 @@
+* Complete Koren Tube + Pot + Switch + Transformer Library for SSS #002 ngspice Harvest
+.MODEL DX D(IS=1N RS=1 CJO=10PF TT=1N)
+
+.SUBCKT TRIODE 1 2 3 MU=100 EX=1.4 KG1=1060 KP=600 KVB=300 VCT=0 RGI=2000 CCG=2.3p CGP=2.4p CCP=0.9p
+B1 7 0 V = V(1,3)/KP * log(1 + exp(min(80, KP*(1/MU + (V(2,3)+VCT)/sqrt(KVB + V(1,3)*V(1,3))))))
+RE1 7 0 1G
+G1 1 3 CUR = (V(7,0) > 0 ? 2 * (V(7,0)**EX) / KG1 : 0)
+RCP 1 3 1G
+C1 2 3 {CCG}
+C2 2 1 {CGP}
+C3 1 3 {CCP}
+D3 5 3 DX
+R1 2 5 {RGI}
+.ENDS TRIODE
+
+.SUBCKT PENTODE1 1 2 3 4 MU=9.88 EX=1.442 KG1=1686.6 KG2=4500 KP=30.98 KVB=19.4 VCT=0 RGI=1000 CCG=10p CPG1=0.6p CCP=6.5p
+RE1 7 0 1MEG
+B1 7 0 V = (V(2,4) > 0 ? V(2,4)/KP * log(1 + exp(min(80, (1/MU + (V(3,4)+VCT)/max(V(2,4),1e-3))*KP))) : 0)
+G1 1 4 CUR = (V(7,0) > 0 ? 2 * (V(7,0)**EX) / KG1 * atan(V(1,4)/KVB) : 0)
+G2 2 4 CUR = ((V(2,4)/MU + V(3,4)) > 0 ? ((V(2,4)/MU + V(3,4))**EX) / KG2 : 0)
+RCP 1 4 1G
+C1 3 4 {CCG}
+C2 1 3 {CPG1}
+C3 1 4 {CCP}
+R1 3 5 {RGI}
+D3 5 4 DX
+.ENDS PENTODE1
+
+.SUBCKT 5751 1 2 3
+X1 1 2 3 TRIODE MU=84.75 EX=1.291 KG1=1137.3 KP=415.4 KVB=1515.2 VCT=0.4 RGI=2000.0 CCG=2.3e-12 CGP=2.4e-12 CCP=9e-13
+.ENDS 5751
+
+.SUBCKT 7025 1 2 3
+X1 1 2 3 TRIODE MU=102.5 EX=1.409 KG1=1598.8 KP=813.82 KVB=44.9 VCT=0.5 RGI=2000.0 CCG=2.3e-12 CGP=2.4e-12 CCP=9e-13
+.ENDS 7025
+
+.SUBCKT 12AX7A 1 2 3
+X1 1 2 3 TRIODE MU=100.26 EX=1.394 KG1=1651.8 KP=17950.75 KVB=524.4 VCT=0.5 RGI=2000.0 CCG=2.3e-12 CGP=2.4e-12 CCP=9e-13
+.ENDS 12AX7A
+
+.SUBCKT 12AT7 1 2 3
+X1 1 2 3 TRIODE MU=67.49 EX=1.234 KG1=419.1 KP=213.96 KVB=300.0 VCT=0.0 RGI=2000.0 CCG=2.3e-12 CGP=2.2000000000000003e-12 CCP=1e-12
+.ENDS 12AT7
+
+.SUBCKT 12AU7 1 2 3
+X1 1 2 3 TRIODE MU=20.21 EX=1.23 KG1=1108.7 KP=84.96 KVB=551.3 VCT=0.0 RGI=2000.0 CCG=2.3e-12 CGP=2.2000000000000003e-12 CCP=1e-12
+.ENDS 12AU7
+
+.SUBCKT 12AY7 1 2 3
+X1 1 2 3 TRIODE MU=44.16 EX=1.113 KG1=1192.4 KP=409.96 KVB=300.0 VCT=0.0 RGI=2000.0 CCG=2e-12 CGP=2e-12 CCP=1e-12
+.ENDS 12AY7
+
+.SUBCKT 12BH7A 1 2 3
+X1 1 2 3 TRIODE MU=24.59 EX=1.343 KG1=594.4 KP=73.01 KVB=300.0 VCT=0.0 RGI=2000.0 CCG=3.9e-12 CGP=3.2e-12 CCP=1.1000000000000002e-12
+.ENDS 12BH7A
+
+.SUBCKT 6L6GC 1 2 3 4
+X1 1 2 3 4 PENTODE1 MU=9.88 EX=1.442 KG1=1686.6 KG2=4500.0 KP=30.98 KVB=19.4 VCT=0.0 RGI=1000.0 CCG=1e-11 CPG1=6e-13 CCP=6.5e-12
+.ENDS 6L6GC
+
+.SUBCKT pot_lin 1 2 3 Rtot=10k wiper=0.5 Rtap=5k tap=0.5
+.param w = min(max(wiper, 1e-5), 0.99999)
+R1 1 3 {Rtot*(1-w)}
+R2 3 2 {Rtot*w}
+.ENDS pot_lin
+
+.SUBCKT pot_pow 1 2 3 Rtot=10k wiper=0.5 Rtap=1k tap=0.5
+.param w = min(max(wiper, 1e-5), 0.99999)
+.param pwrexp = ln(Rtap/Rtot)/ln(tap)
+.param ratio = w**pwrexp
+R1 1 3 {Rtot*(1-ratio)}
+R2 3 2 {Rtot*ratio}
+.ENDS pot_pow
+
+.SUBCKT spst 1 2 SET=0
+Rsw12 1 2 {1e12*(1-SET)+0.001}
+.ENDS spst
+
+.SUBCKT spdt 1 2 3 SET=0
+Rsw12 1 2 {1e12*(1-SET)+0.001}
+Rsw13 1 3 {1e12*SET+0.001}
+Rsw23 2 3 1e12
+.ENDS spdt
+
+.SUBCKT dpdt 1a 2a 3a 1b 2b 3b SET=0
+Rswa12 1a 2a {1e12*(1-SET)+0.001}
+Rswa13 1a 3a {1e12*SET+0.001}
+Rswa23 2a 3a 1e12
+Rswb12 1b 2b {1e12*(1-SET)+0.001}
+Rswb13 1b 3b {1e12*SET+0.001}
+Rswb23 2b 3b 1e12
+.ENDS dpdt
+
+.SUBCKT Switch7Pos1Pole 1 2 3 4 5 6 7 8 POS=1
+.param EPS=0.00001
+.param NC=1e12
+RA 1 2 {POS < 1.5 ? EPS : NC}
+RB 1 3 {(POS >= 1.5 && POS < 2.5) ? EPS : NC}
+RC 1 4 {(POS >= 2.5 && POS < 3.5) ? EPS : NC}
+RD 1 5 {(POS >= 3.5 && POS < 4.5) ? EPS : NC}
+RE 1 6 {(POS >= 4.5 && POS < 5.5) ? EPS : NC}
+RF 1 7 {(POS >= 5.5 && POS < 6.5) ? EPS : NC}
+RL 1 8 {(POS >= 6.5 && POS < 7.5) ? EPS : NC}
+.ENDS Switch7Pos1Pole
+
+.SUBCKT INTER_TRAFO 1 2 3 4 L1=2H L2=0.5mH K=0.999 R1=100 R2=1
+L1 1 11 {L1}
+R_1 11 2 {R1}
+L2 3 31 {L2}
+R_2 31 4 {R2}
+.param Keff = min(K, 0.9999)
+K12 L1 L2 {Keff}
+.ENDS INTER_TRAFO
+
+* Dumble SSS #004 FET Input Boost N-Channel JFET (2N4416 / MPF102 class)
+.MODEL JFET_SSS004 NJF(VTO=-2.2 BETA=1.35m LAMBDA=0.005 RD=15 RS=15 CGS=4p CGD=1.6p)
+
+* 3-Way Switch Subcircuit (MODE=1 -> 1-2 Tight, MODE=2 -> 1-3 Medium, MODE=0 -> 1-4 Loose/GND)
+.SUBCKT sw3pos common p_tight p_med p_loose MODE=1
+.param EPS=0.001
+.param OFF=1e12
+R1 common p_tight {(MODE > 0.5 && MODE < 1.5) ? EPS : OFF}
+R2 common p_med   {(MODE >= 1.5) ? EPS : OFF}
+R3 common p_loose {(MODE <= 0.5) ? EPS : OFF}
+.ENDS sw3pos
