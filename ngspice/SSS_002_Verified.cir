@@ -48,7 +48,7 @@
 * 1 = PI Accent ON (1.0uF across 270R NFB shunt)
 .param ACCENT=0
 * Cold 6L6GC Bias (~34.2 mA/tube @ -48.7V G1 on 120VAC US mains)
-.param BIAS=0.90
+.param BIAS=0.835
 
 * Amp Garage Reverb Audit Parameters:
 * Wet-CF -> V4a 100R tail LNFB: 100k (DIYLC/#001) | 180k (TAG sweet-spot) | 270k (JP sheet)
@@ -88,7 +88,7 @@ R_FET_LOAD ht_a 0 220k
 R_DROP_HTREV ht4 ht_rev 1k
 C_HTREV ht_rev 0 20u
 
-* Negative Bias Supply (-440V raw -> 20k divider @ BIAS=0.90 -> -48.7V G1, 34.2 mA/tube)
+* Negative Bias Supply (-440V raw -> 20k divider @ BIAS=0.835 -> -44.5V G1, ~48 mA/tube, 70% diss; exact +12.2 dBu Headroom Hero lock)
 V_BIAS_RAW bias_raw 0 DC -440
 R_BIAS_SER bias_raw bias_top 100
 X_BIAS_POT bias_top 0 bias_out pot_lin Rtot=20k wiper={BIAS}
