@@ -184,7 +184,7 @@ R_LO_OUT lo_wiper v2a_dry_g 270k
 R_V2A_P ht4 v2a_dry_p 100k
 X_V2A_DRY v2a_dry_p v2a_dry_g v2a_dry_k 7025
 R_V2A_K v2a_dry_k 0 1k
-C_V2A_K v2a_dry_k 0 1u
+C_V2A_K v2a_dry_k 0 5u
 
 X_V2B_DRY_CF ht4 v2a_dry_p v2b_dry_cf 7025
 R_V2B_CF_K v2b_dry_cf 0 100k
@@ -242,7 +242,7 @@ X_SW_REV_RET 0 rev_ret_wiper spst SET={REV_MUTE}
 R_V3A_WET_P ht4 v3a_wet_p 100k
 X_V3A_WET v3a_wet_p rev_ret_wiper v3a_wet_k 7025
 R_V3A_WET_K v3a_wet_k 0 1k
-C_V3A_WET_K v3a_wet_k 0 5u
+C_V3A_WET_K v3a_wet_k 0 1u
 
 X_V3B_WET_CF ht4 v3a_wet_p v3b_wet_cf 7025
 R_V3B_CF_K v3b_wet_cf 0 100k
